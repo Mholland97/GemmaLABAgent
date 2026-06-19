@@ -1,0 +1,1010 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AURA — Local AI Agent Lab</title>
+<style>
+  :root {
+    --ground:    #070D1B;
+    --surface:   #0C1528;
+    --surface-2: #121E36;
+    --text:      #D8DFF0;
+    --text-dim:  #5A6A8A;
+    --text-mid:  #8A9BBF;
+    --accent:    #E8A020;
+    --accent-2:  #2ECFBE;
+    --border:    #1C2B48;
+    --code-bg:   #0A1220;
+
+    --font-ui:   'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,sans-serif;
+    --font-mono: 'Cascadia Code','Cascadia Mono','Consolas','JetBrains Mono',monospace;
+    --radius:    4px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--ground);
+    color: var(--text);
+    font-family: var(--font-ui);
+    font-size: 16px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ─── TICKER ─── */
+  .ticker {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    height: 36px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+  }
+
+  .ticker-label {
+    flex-shrink: 0;
+    padding: 0 14px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .12em;
+    color: var(--accent);
+    text-transform: uppercase;
+    border-right: 1px solid var(--border);
+    height: 100%;
+    display: flex;
+    align-items: center;
+    background: var(--surface);
+    z-index: 1;
+  }
+
+  .ticker-track-wrap {
+    flex: 1;
+    overflow: hidden;
+    mask-image: linear-gradient(to right, transparent, black 4%, black 96%, transparent);
+    -webkit-mask-image: linear-gradient(to right, transparent, black 4%, black 96%, transparent);
+  }
+
+  .ticker-track {
+    display: flex;
+    width: max-content;
+    animation: ticker-scroll 30s linear infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ticker-track { animation: none; }
+  }
+
+  @keyframes ticker-scroll {
+    from { transform: translateX(0); }
+    to   { transform: translateX(-50%); }
+  }
+
+  .ticker-item {
+    display: flex;
+    align-items: center;
+    padding: 0 28px;
+    gap: 10px;
+    white-space: nowrap;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-mid);
+  }
+
+  .ticker-item .k {
+    color: var(--text-dim);
+    font-size: 10px;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+
+  .ticker-item .v { color: var(--text); }
+  .ticker-item .v.live { color: var(--accent-2); }
+  .ticker-item .v.hot  { color: var(--accent); }
+
+  .ticker-dot {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--border);
+    flex-shrink: 0;
+  }
+
+  /* ─── HERO ─── */
+  .hero {
+    padding: 80px 0 72px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .hero-canvas {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: .35;
+  }
+
+  .hero-eyebrow {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: .22em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 20px;
+    position: relative;
+  }
+
+  .hero-title {
+    font-size: clamp(72px, 12vw, 128px);
+    font-weight: 800;
+    letter-spacing: -.04em;
+    line-height: .92;
+    color: var(--text);
+    position: relative;
+    margin-bottom: 24px;
+  }
+
+  .hero-title .a-char { color: var(--accent); }
+
+  .hero-sub {
+    font-size: 18px;
+    color: var(--text-mid);
+    max-width: 520px;
+    margin: 0 auto 44px;
+    line-height: 1.5;
+    position: relative;
+  }
+
+  .launch-block {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-start;
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 28px;
+    position: relative;
+    font-family: var(--font-mono);
+    font-size: 14px;
+    line-height: 1.9;
+    text-align: left;
+  }
+
+  .launch-block .comment { color: var(--text-dim); }
+  .launch-block .cmd-prefix { color: var(--accent-2); user-select: none; }
+  .launch-block .cmd { color: var(--text); }
+  .launch-block .cmd .kw { color: var(--accent); }
+
+  .copy-btn {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text-dim);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: .08em;
+    padding: 4px 10px;
+    cursor: pointer;
+    transition: color .15s, border-color .15s;
+  }
+  .copy-btn:hover { color: var(--accent); border-color: var(--accent); }
+  .copy-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* ─── LAYOUT ─── */
+  .container {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 0 24px;
+  }
+
+  section {
+    padding: 64px 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .section-label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: .2em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 10px;
+  }
+
+  h2 {
+    font-size: clamp(26px, 4vw, 38px);
+    font-weight: 700;
+    letter-spacing: -.025em;
+    color: var(--text);
+    margin-bottom: 32px;
+    line-height: 1.15;
+  }
+
+  h3 {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 8px;
+    letter-spacing: -.01em;
+  }
+
+  p { color: var(--text-mid); line-height: 1.65; }
+
+  /* ─── STACK CARDS ─── */
+  .stack-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  .stack-card {
+    background: var(--surface);
+    padding: 24px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .stack-card .layer {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 2px;
+  }
+
+  .stack-card .tech {
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--text);
+    letter-spacing: -.02em;
+  }
+
+  .stack-card .detail {
+    font-size: 13px;
+    color: var(--text-dim);
+    line-height: 1.4;
+    margin-top: 2px;
+  }
+
+  .stack-card .badge {
+    display: inline-block;
+    margin-top: 6px;
+    padding: 2px 8px;
+    border-radius: 2px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: .06em;
+  }
+
+  .badge-amber { background: rgba(232,160,32,.15); color: var(--accent); }
+  .badge-cyan  { background: rgba(46,207,190,.12); color: var(--accent-2); }
+  .badge-dim   { background: var(--surface-2); color: var(--text-dim); }
+
+  /* ─── QUICKSTART ─── */
+  .steps { display: flex; flex-direction: column; gap: 0; }
+
+  .step {
+    display: grid;
+    grid-template-columns: 48px 1fr;
+    gap: 0 20px;
+    position: relative;
+  }
+
+  .step:not(:last-child)::before {
+    content: '';
+    position: absolute;
+    left: 23px;
+    top: 52px;
+    bottom: 0;
+    width: 1px;
+    background: var(--border);
+  }
+
+  .step-num {
+    width: 48px;
+    height: 48px;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--accent);
+    background: var(--surface);
+    flex-shrink: 0;
+    position: relative;
+    z-index: 1;
+  }
+
+  .step-body {
+    padding: 12px 0 40px;
+  }
+
+  .step-body h3 { margin-bottom: 6px; font-size: 15px; }
+  .step-body p  { font-size: 14px; margin-bottom: 12px; }
+
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 20px;
+    overflow-x: auto;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--text);
+  }
+
+  pre .comment { color: var(--text-dim); }
+  pre .prompt   { color: var(--accent-2); user-select: none; }
+  pre .keyword  { color: var(--accent); }
+
+  code {
+    font-family: var(--font-mono);
+    font-size: .88em;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 1px 5px;
+    color: var(--accent-2);
+  }
+
+  /* ─── TOOLS GRID ─── */
+  .tools-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  .tool-card {
+    background: var(--surface);
+    padding: 18px 18px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .tool-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 3px;
+    background: var(--surface-2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 8px;
+    font-size: 15px;
+  }
+
+  .tool-name {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--accent-2);
+    letter-spacing: .03em;
+  }
+
+  .tool-desc {
+    font-size: 12px;
+    color: var(--text-dim);
+    line-height: 1.4;
+  }
+
+  .tool-card.guarded .tool-name::after {
+    content: ' ⚠';
+    color: var(--accent);
+    font-size: 10px;
+  }
+
+  /* ─── ARCHITECTURE ─── */
+  .arch-canvas-wrap {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    margin-bottom: 24px;
+  }
+
+  /* ─── CONFIG TABLE ─── */
+  .config-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+
+  .config-table th {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    text-align: left;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .config-table td {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text-mid);
+    vertical-align: top;
+  }
+
+  .config-table td:first-child {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--accent-2);
+    white-space: nowrap;
+  }
+
+  .config-table tr:last-child td { border-bottom: none; }
+
+  .config-wrap {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: var(--code-bg);
+  }
+
+  /* ─── FOOTER ─── */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 32px 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .footer-sig {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-dim);
+    letter-spacing: .06em;
+  }
+
+  .footer-sig strong { color: var(--accent); }
+
+  .footer-links {
+    display: flex;
+    gap: 24px;
+  }
+
+  .footer-links a {
+    font-size: 13px;
+    color: var(--text-dim);
+    text-decoration: none;
+    transition: color .15s;
+  }
+
+  .footer-links a:hover { color: var(--accent); }
+  .footer-links a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+
+  /* live pulse dot */
+  .pulse {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent-2);
+    position: relative;
+    vertical-align: middle;
+    margin-right: 6px;
+  }
+
+  .pulse::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+    border-radius: 50%;
+    border: 1px solid var(--accent-2);
+    opacity: 0;
+    animation: pulse-ring 2s ease-out infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) { .pulse::after { animation: none; } }
+
+  @keyframes pulse-ring {
+    0%   { transform: scale(.5); opacity: .6; }
+    100% { transform: scale(1.8); opacity: 0;  }
+  }
+
+  @media (max-width: 600px) {
+    .hero { padding: 52px 0 48px; }
+    section { padding: 48px 0; }
+    footer { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ─── TICKER STRIP ─── -->
+<div class="ticker" role="marquee" aria-label="System specifications">
+  <div class="ticker-label">SYSTEM</div>
+  <div class="ticker-track-wrap">
+    <div class="ticker-track" id="tickerTrack">
+      <!-- duplicated below in JS for seamless loop -->
+    </div>
+  </div>
+</div>
+
+<!-- ─── HERO ─── -->
+<header class="hero">
+  <canvas class="hero-canvas" id="heroCanvas" aria-hidden="true"></canvas>
+  <div class="container">
+    <p class="hero-eyebrow">Advanced Autonomous local AI Agent Loop</p>
+    <h1 class="hero-title">
+      <span class="a-char">A</span>UR<span class="a-char">A</span>
+    </h1>
+    <p class="hero-sub">
+      A self-hosted AI agent that reasons, calls tools, and monitors your hardware — no cloud, no API keys, runs entirely on your GPU.
+    </p>
+    <div class="launch-block">
+      <button class="copy-btn" id="copyBtn" aria-label="Copy launch commands">COPY</button>
+      <span class="comment"># Install &amp; run</span>
+      <span><span class="cmd-prefix">$ </span><span class="cmd"><span class="kw">pip</span> install -r requirements.txt</span></span>
+      <span><span class="cmd-prefix">$ </span><span class="cmd"><span class="kw">ollama</span> pull gemma4:31b</span></span>
+      <span><span class="cmd-prefix">$ </span><span class="cmd"><span class="kw">uvicorn</span> main:app --port 8000</span></span>
+      <span class="comment"># Open http://localhost:8000</span>
+    </div>
+  </div>
+</header>
+
+<!-- ─── THE STACK ─── -->
+<section>
+  <div class="container">
+    <p class="section-label">Infrastructure</p>
+    <h2>Four layers. Zero cloud.</h2>
+    <div class="stack-grid">
+      <div class="stack-card">
+        <span class="layer">Orchestration</span>
+        <span class="tech">Google ADK</span>
+        <span class="detail">Agent/Runner/Session event loop — handles tool dispatch and multi-step reasoning</span>
+        <span class="badge badge-amber">v2.3.0</span>
+      </div>
+      <div class="stack-card">
+        <span class="layer">Inference</span>
+        <span class="tech">Ollama</span>
+        <span class="detail">Local model serving via LiteLLM bridge (<code style="background:none;border:none;padding:0;font-size:12px;color:var(--accent-2)">ollama_chat/</code> prefix)</span>
+        <span class="badge badge-cyan">localhost:11434</span>
+      </div>
+      <div class="stack-card">
+        <span class="layer">Default Model</span>
+        <span class="tech">gemma4:31b</span>
+        <span class="detail">31B parameter multimodal model with native tool-call support</span>
+        <span class="badge badge-amber">tool support ✓</span>
+      </div>
+      <div class="stack-card">
+        <span class="layer">API + UI</span>
+        <span class="tech">FastAPI</span>
+        <span class="detail">REST + WebSocket streaming to the glassmorphism dashboard</span>
+        <span class="badge badge-dim">:8000</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ─── QUICKSTART ─── -->
+<section>
+  <div class="container">
+    <p class="section-label">Quickstart</p>
+    <h2>Running in three steps</h2>
+    <div class="steps">
+
+      <div class="step">
+        <div class="step-num">01</div>
+        <div class="step-body">
+          <h3>Install dependencies</h3>
+          <p>Python 3.10+ and <a href="https://ollama.com" style="color:var(--accent-2);text-decoration:none">Ollama</a> must already be installed.</p>
+          <pre><span class="comment"># From the project directory</span>
+<span class="prompt">$ </span>pip install -r requirements.txt</pre>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-num">02</div>
+        <div class="step-body">
+          <h3>Pull the model</h3>
+          <p>Any Ollama model with tool-call support works. gemma4:31b is the default.</p>
+          <pre><span class="prompt">$ </span>ollama pull gemma4:31b
+
+<span class="comment"># Verify tool support</span>
+<span class="prompt">$ </span>ollama show gemma4:31b <span class="comment"># look for "tools" under Capabilities</span></pre>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-num">03</div>
+        <div class="step-body">
+          <h3>Start the agent</h3>
+          <p>Open the dashboard, pick a model, write a task. AURA handles the rest.</p>
+          <pre><span class="prompt">$ </span>uvicorn main:app --port 8000
+
+<span class="comment"># Dashboard → http://localhost:8000</span></pre>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ─── TOOLS ─── -->
+<section>
+  <div class="container">
+    <p class="section-label">Capabilities</p>
+    <h2>10 tools. One agent loop.</h2>
+    <p style="margin-bottom:28px">Enable or disable any tool from the dashboard. Commands require explicit user approval before execution.</p>
+    <div class="tools-grid">
+      <div class="tool-card">
+        <div class="tool-icon">📄</div>
+        <span class="tool-name">read_file</span>
+        <span class="tool-desc">Read any local file up to 500 KB</span>
+      </div>
+      <div class="tool-card">
+        <div class="tool-icon">✏️</div>
+        <span class="tool-name">write_file</span>
+        <span class="tool-desc">Write or create files; auto-creates parent dirs</span>
+      </div>
+      <div class="tool-card">
+        <div class="tool-icon">📁</div>
+        <span class="tool-name">list_directory</span>
+        <span class="tool-desc">List files and folders at any path</span>
+      </div>
+      <div class="tool-card guarded">
+        <div class="tool-icon">⚡</div>
+        <span class="tool-name">run_command</span>
+        <span class="tool-desc">Execute PowerShell — requires your approval per command</span>
+      </div>
+      <div class="tool-card">
+        <div class="tool-icon">🔍</div>
+        <span class="tool-name">search_web</span>
+        <span class="tool-desc">DuckDuckGo search, top 5 results with snippets</span>
+      </div>
+      <div class="tool-card">
+        <div class="tool-icon">🌐</div>
+        <span class="tool-name">fetch_url</span>
+        <span class="tool-desc">Fetch and strip a web page to clean text</span>
+      </div>
+      <div class="tool-card">
+        <div class="tool-icon">📊</div>
+        <span class="tool-name">get_system_status</span>
+        <span class="tool-desc">Live CPU, RAM, GPU, VRAM, and disk metrics</span>
+      </div>
+      <div class="tool-card">
+        <div class="tool-icon">🕐</div>
+        <span class="tool-name">get_datetime</span>
+        <span class="tool-desc">Current local date, time, and timezone</span>
+      </div>
+      <div class="tool-card">
+        <div class="tool-icon">💾</div>
+        <span class="tool-name">remember</span>
+        <span class="tool-desc">Store a fact in persistent local memory</span>
+      </div>
+      <div class="tool-card">
+        <div class="tool-icon">🧠</div>
+        <span class="tool-name">recall</span>
+        <span class="tool-desc">Retrieve a fact from persistent local memory</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ─── ARCHITECTURE ─── -->
+<section>
+  <div class="container">
+    <p class="section-label">Architecture</p>
+    <h2>How ADK drives the loop</h2>
+    <div class="arch-canvas-wrap">
+      <canvas id="archCanvas" aria-label="ADK event flow diagram" style="width:100%;display:block"></canvas>
+    </div>
+    <p>
+      Each task runs through Google ADK's <code>Runner.run_async()</code>, which handles the full model→tool→model cycle.
+      AURA subscribes to the event stream and maps ADK events — function calls, function responses, final text — directly to
+      WebSocket log entries streamed to the dashboard in real time. The <code>run_command</code> tool blocks its thread
+      pool slot via a <code>threading.Event</code> until you click approve in the UI.
+    </p>
+  </div>
+</section>
+
+<!-- ─── CONFIGURATION ─── -->
+<section>
+  <div class="container">
+    <p class="section-label">Configuration</p>
+    <h2>Settings that persist across restarts</h2>
+    <p style="margin-bottom: 24px">All configuration is stored in <code>data/db.json</code> and editable live from the dashboard.</p>
+    <div class="config-wrap">
+      <table class="config-table">
+        <thead>
+          <tr>
+            <th>Key</th>
+            <th>Default</th>
+            <th>Description</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>default_model</td>
+            <td style="font-family:var(--font-mono);font-size:12px;color:var(--accent)">gemma4:31b</td>
+            <td>Ollama model used when none is specified in the task request</td>
+          </tr>
+          <tr>
+            <td>enabled_tools</td>
+            <td style="font-family:var(--font-mono);font-size:12px;color:var(--accent)">all 10</td>
+            <td>Whitelist of tool names the agent is allowed to call</td>
+          </tr>
+          <tr>
+            <td>system_prompt</td>
+            <td style="font-family:var(--font-mono);font-size:12px;color:var(--accent)">AURA identity</td>
+            <td>Injected as the system message at the start of every session</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ─── FOOTER ─── -->
+<footer>
+  <div class="container" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;width:100%">
+    <span class="footer-sig">
+      <span class="pulse" aria-hidden="true"></span>
+      <strong>AURA</strong> · Google ADK + Ollama · MIT License
+    </span>
+    <nav class="footer-links" aria-label="Project links">
+      <a href="http://localhost:8000">Dashboard</a>
+      <a href="https://adk.dev">ADK Docs</a>
+      <a href="https://ollama.com/library/gemma4">gemma4 on Ollama</a>
+    </nav>
+  </div>
+</footer>
+
+<script>
+/* ─── TICKER CONTENT ─── */
+(function () {
+  const items = [
+    { k: 'RUNTIME',   v: 'Google ADK 2.3',       cls: '' },
+    { k: 'BRIDGE',    v: 'LiteLLM → Ollama',      cls: '' },
+    { k: 'MODEL',     v: 'gemma4:31b',             cls: 'hot' },
+    { k: 'PARAMS',    v: '31 B',                   cls: 'hot' },
+    { k: 'INFERENCE', v: 'Local / No Cloud',       cls: 'live' },
+    { k: 'VRAM',      v: '16 GB GDDR6',            cls: '' },
+    { k: 'API',       v: 'FastAPI + WebSocket',    cls: '' },
+    { k: 'TOOLS',     v: '10 registered',          cls: '' },
+    { k: 'APPROVAL',  v: 'run_command gated',      cls: '' },
+    { k: 'SESSIONS',  v: 'InMemorySessionService', cls: '' },
+    { k: 'HOST',      v: 'localhost:8000',         cls: 'live' },
+    { k: 'PLATFORM',  v: 'Windows 11 / AMD',      cls: '' },
+  ];
+
+  function makeItem(d) {
+    return `<span class="ticker-item">
+      <span class="k">${d.k}</span>
+      <span class="v ${d.cls}">${d.v}</span>
+      <span class="ticker-dot" aria-hidden="true"></span>
+    </span>`;
+  }
+
+  const html = items.map(makeItem).join('');
+  const track = document.getElementById('tickerTrack');
+  track.innerHTML = html + html; // duplicate for seamless loop
+})();
+
+/* ─── HERO CANVAS — neural-grid background ─── */
+(function () {
+  const canvas = document.getElementById('heroCanvas');
+  const ctx = canvas.getContext('2d');
+  let W, H, nodes, raf;
+
+  function resize() {
+    W = canvas.offsetWidth;
+    H = canvas.offsetHeight;
+    canvas.width  = W * devicePixelRatio;
+    canvas.height = H * devicePixelRatio;
+    ctx.scale(devicePixelRatio, devicePixelRatio);
+    buildNodes();
+  }
+
+  function buildNodes() {
+    const count = Math.min(40, Math.floor(W * H / 8000));
+    nodes = Array.from({ length: count }, () => ({
+      x:  Math.random() * W,
+      y:  Math.random() * H,
+      vx: (Math.random() - .5) * .3,
+      vy: (Math.random() - .5) * .3,
+    }));
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    for (const n of nodes) {
+      n.x += n.vx; n.y += n.vy;
+      if (n.x < 0 || n.x > W) n.vx *= -1;
+      if (n.y < 0 || n.y > H) n.vy *= -1;
+    }
+    // edges
+    for (let i = 0; i < nodes.length; i++) {
+      for (let j = i + 1; j < nodes.length; j++) {
+        const dx = nodes[i].x - nodes[j].x;
+        const dy = nodes[i].y - nodes[j].y;
+        const d  = Math.sqrt(dx * dx + dy * dy);
+        if (d < 120) {
+          ctx.beginPath();
+          ctx.moveTo(nodes[i].x, nodes[i].y);
+          ctx.lineTo(nodes[j].x, nodes[j].y);
+          ctx.strokeStyle = `rgba(46,207,190,${(1 - d / 120) * .18})`;
+          ctx.lineWidth = .8;
+          ctx.stroke();
+        }
+      }
+    }
+    // nodes
+    for (const n of nodes) {
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, 2, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(232,160,32,.4)';
+      ctx.fill();
+    }
+    raf = requestAnimationFrame(draw);
+  }
+
+  const ro = new ResizeObserver(resize);
+  ro.observe(canvas.parentElement);
+  resize();
+
+  const mql = window.matchMedia('(prefers-reduced-motion: reduce)');
+  if (!mql.matches) { draw(); }
+  mql.addEventListener('change', e => {
+    if (e.matches) { cancelAnimationFrame(raf); ctx.clearRect(0, 0, W, H); }
+    else draw();
+  });
+})();
+
+/* ─── ARCHITECTURE CANVAS ─── */
+(function () {
+  const canvas = document.getElementById('archCanvas');
+  const ctx    = canvas.getContext('2d');
+  const DPR    = devicePixelRatio || 1;
+
+  const NODES = [
+    { id: 'task',    label: 'Task Queue',       sub: 'asyncio.Queue',    col: '#1C2B48', accent: '#5A6A8A' },
+    { id: 'runner',  label: 'ADK Runner',        sub: 'run_async()',      col: '#1A2A1A', accent: '#2ECFBE' },
+    { id: 'llm',     label: 'gemma4:31b',        sub: 'via LiteLLM',     col: '#2A1E0C', accent: '#E8A020' },
+    { id: 'tools',   label: 'Tool Executor',     sub: 'thread pool',     col: '#1A1A2A', accent: '#7B6CF6' },
+    { id: 'ws',      label: 'WebSocket',         sub: 'broadcast',       col: '#0C1A1A', accent: '#2ECFBE' },
+  ];
+
+  function draw() {
+    const CW  = canvas.parentElement.offsetWidth;
+    const CH  = 200;
+    canvas.width  = CW * DPR;
+    canvas.height = CH * DPR;
+    canvas.style.height = CH + 'px';
+    ctx.scale(DPR, DPR);
+    ctx.clearRect(0, 0, CW, CH);
+
+    const cols  = NODES.length;
+    const boxW  = 130;
+    const boxH  = 62;
+    const gapX  = (CW - cols * boxW) / (cols + 1);
+    const centerY = CH / 2;
+
+    const positions = NODES.map((n, i) => ({
+      ...n,
+      x: gapX + i * (boxW + gapX) + boxW / 2,
+      y: centerY,
+    }));
+
+    // draw edges first
+    ctx.strokeStyle = 'rgba(90,106,138,.35)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 4]);
+
+    for (let i = 0; i < positions.length - 1; i++) {
+      const a = positions[i];
+      const b = positions[i + 1];
+      const x1 = a.x + boxW / 2;
+      const x2 = b.x - boxW / 2;
+      const y  = centerY;
+
+      ctx.beginPath();
+      ctx.moveTo(x1, y);
+      ctx.lineTo(x2, y);
+      ctx.stroke();
+
+      // arrowhead
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(90,106,138,.5)';
+      ctx.beginPath();
+      ctx.moveTo(x2, y);
+      ctx.lineTo(x2 - 7, y - 4);
+      ctx.lineTo(x2 - 7, y + 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.setLineDash([4, 4]);
+    }
+    ctx.setLineDash([]);
+
+    // draw boxes
+    for (const p of positions) {
+      const x = p.x - boxW / 2;
+      const y = p.y - boxH / 2;
+
+      // box background
+      ctx.fillStyle = p.col;
+      roundRect(ctx, x, y, boxW, boxH, 4);
+      ctx.fill();
+
+      // border
+      ctx.strokeStyle = p.accent + '55';
+      ctx.lineWidth   = 1;
+      roundRect(ctx, x, y, boxW, boxH, 4);
+      ctx.stroke();
+
+      // label
+      ctx.fillStyle   = '#D8DFF0';
+      ctx.font        = `600 12px 'Segoe UI',system-ui,sans-serif`;
+      ctx.textAlign   = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(p.label, p.x, p.y - 9);
+
+      // sub label
+      ctx.fillStyle   = p.accent;
+      ctx.font        = `11px 'Cascadia Mono','Consolas',monospace`;
+      ctx.fillText(p.sub, p.x, p.y + 10);
+    }
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  const ro = new ResizeObserver(draw);
+  ro.observe(canvas.parentElement);
+  draw();
+})();
+
+/* ─── COPY BUTTON ─── */
+document.getElementById('copyBtn').addEventListener('click', function () {
+  const cmds = 'pip install -r requirements.txt\nollama pull gemma4:31b\nuvicorn main:app --port 8000';
+  navigator.clipboard.writeText(cmds).then(() => {
+    this.textContent = 'COPIED';
+    setTimeout(() => { this.textContent = 'COPY'; }, 1800);
+  });
+});
+</script>
+</body>
+</html>
