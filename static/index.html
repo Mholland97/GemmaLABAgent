@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AURA AI Agent Lab</title>
+    <!-- Google Fonts: Outfit & Fira Code -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;700&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom Style -->
+    <link rel="stylesheet" href="/static/style.css">
+    <!-- Marked.js for Markdown Rendering -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <!-- Prism.js for Syntax Highlighting -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js"></script>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Top Navigation Header -->
+        <header class="app-header">
+            <div class="brand">
+                <i class="fa-solid fa-microchip logo-icon"></i>
+                <div class="brand-text">
+                    <h1>AURA</h1>
+                    <span>LOCAL AI AGENT LAB</span>
+                </div>
+            </div>
+            
+            <div class="header-status-panel">
+                <div class="status-indicator">
+                    <span class="pulse-led" id="agent-led"></span>
+                    <span id="agent-status-text">AGENT IDLE</span>
+                </div>
+                
+                <div class="ws-indicator" id="ws-badge">
+                    <i class="fa-solid fa-wifi"></i> <span>OFFLINE</span>
+                </div>
+                
+                <div class="model-selector-wrapper">
+                    <i class="fa-solid fa-brain"></i>
+                    <select id="global-model-select">
+                        <option value="">Loading Models...</option>
+                    </select>
+                </div>
+                
+                <div class="header-controls">
+                    <button id="theme-toggle-btn" class="control-btn" title="Toggle Light/Dark Theme">
+                        <i class="fa-solid fa-moon"></i>
+                    </button>
+                    <button id="pause-resume-btn" class="control-btn" title="Pause / Resume Agent Loop">
+                        <i class="fa-solid fa-pause"></i> Pause
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Layout Grid -->
+        <main class="app-layout">
+            <!-- Left Panel: Specs, System Stats, Configuration -->
+            <aside class="side-panel left-panel">
+                <!-- System Hardware Info -->
+                <div class="glass-card hardware-card">
+                    <div class="card-header">
+                        <h3><i class="fa-solid fa-server"></i> Hardware Monitor</h3>
+                    </div>
+                    <div class="card-body">
+                        <div class="static-specs">
+                            <div class="spec-item"><i class="fa-solid fa-microchip"></i> <span id="spec-cpu">Ryzen 9 7950X</span></div>
+                            <div class="spec-item"><i class="fa-solid fa-tv"></i> <span id="spec-gpu">Radeon RX 6900 XT</span></div>
+                            <div class="spec-item"><i class="fa-solid fa-memory"></i> <span id="spec-ram">64 GB DDR5</span></div>
+                        </div>
+                        
+                        <div class="metrics-grid">
+                            <div class="metric-dial">
+                                <svg class="progress-ring" width="80" height="80">
+                                    <circle class="progress-ring__background" stroke="#1d2030" stroke-width="6" fill="transparent" r="34" cx="40" cy="40"/>
+                                    <circle class="progress-ring__circle" id="cpu-ring" stroke="#8b5cf6" stroke-width="6" fill="transparent" r="34" cx="40" cy="40"/>
+                                </svg>
+                                <div class="metric-val" id="cpu-pct">0%</div>
+                                <div class="metric-label">CPU</div>
+                            </div>
+                            
+                            <div class="metric-dial">
+                                <svg class="progress-ring" width="80" height="80">
+                                    <circle class="progress-ring__background" stroke="#1d2030" stroke-width="6" fill="transparent" r="34" cx="40" cy="40"/>
+                                    <circle class="progress-ring__circle" id="ram-ring" stroke="#3b82f6" stroke-width="6" fill="transparent" r="34" cx="40" cy="40"/>
+                                </svg>
+                                <div class="metric-val" id="ram-pct">0%</div>
+                                <div class="metric-label">RAM</div>
+                            </div>
+                            
+                            <div class="metric-dial">
+                                <svg class="progress-ring" width="80" height="80">
+                                    <circle class="progress-ring__background" stroke="#1d2030" stroke-width="6" fill="transparent" r="34" cx="40" cy="40"/>
+                                    <circle class="progress-ring__circle" id="gpu-ring" stroke="#f472b6" stroke-width="6" fill="transparent" r="34" cx="40" cy="40"/>
+                                </svg>
+                                <div class="metric-val" id="gpu-pct">0%</div>
+                                <div class="metric-label">GPU</div>
+                            </div>
+                            
+                            <div class="metric-dial">
+                                <svg class="progress-ring" width="80" height="80">
+                                    <circle class="progress-ring__background" stroke="#1d2030" stroke-width="6" fill="transparent" r="34" cx="40" cy="40"/>
+                                    <circle class="progress-ring__circle" id="vram-ring" stroke="#10b981" stroke-width="6" fill="transparent" r="34" cx="40" cy="40"/>
+                                </svg>
+                                <div class="metric-val" id="vram-pct">0%</div>
+                                <div class="metric-label">VRAM</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Agent Configuration -->
+                <div class="glass-card config-card">
+                    <div class="card-header">
+                        <h3><i class="fa-solid fa-sliders"></i> Tool Configuration</h3>
+                        <button id="save-config-btn" class="icon-btn-text" title="Save tool selection & system prompt"><i class="fa-solid fa-save"></i> Save</button>
+                    </div>
+                    <div class="card-body">
+                        <div class="section-title">Core Skills / Tools</div>
+                        <div class="tools-checkbox-grid" id="tools-list">
+                            <!-- Populated dynamically -->
+                            <div class="loading-placeholder">Loading tools...</div>
+                        </div>
+
+                        <div class="section-title margin-top">Core System Prompt</div>
+                        <textarea id="system-prompt" class="cyber-textarea small" placeholder="Customize agent prompt..."></textarea>
+
+                        <div class="section-title margin-top">Agent Memory</div>
+                        <div class="memory-actions">
+                            <button id="export-memory-btn" class="icon-btn-text"><i class="fa-solid fa-file-export"></i> Export</button>
+                            <label class="icon-btn-text" title="Import memory.json" style="cursor:pointer;">
+                                <i class="fa-solid fa-file-import"></i> Import
+                                <input type="file" id="import-memory-file" accept=".json" style="display:none;">
+                            </label>
+                        </div>
+
+                        <div class="section-title margin-top">Model Manager</div>
+                        <div class="model-pull-row">
+                            <input type="text" id="model-pull-input" class="model-pull-input" placeholder="e.g. llama3.2:3b">
+                            <button id="model-pull-btn" class="icon-btn-text"><i class="fa-solid fa-download"></i> Pull</button>
+                        </div>
+                        <div id="model-pull-status" class="model-pull-status" style="display:none;"></div>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Center Panel: Terminal & Task Entry -->
+            <section class="main-panel">
+                <!-- Task Input Console -->
+                <div class="glass-card console-input-card">
+                    <div class="card-header">
+                        <h3><i class="fa-solid fa-terminal"></i> Command Center</h3>
+                        <div class="task-options">
+                            <label for="template-select"><i class="fa-solid fa-cube"></i> Output Mode:</label>
+                            <select id="template-select">
+                                <option value="general">General Assistant (Text)</option>
+                                <option value="code">Code Generator (JSON)</option>
+                                <option value="audit">System Audit (JSON)</option>
+                                <option value="research">Web Research (JSON)</option>
+                                <option value="custom">Custom Schema (JSON)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <form id="task-form" class="task-form">
+                            <textarea id="task-input" class="cyber-textarea" placeholder="Instruct the agent loop (e.g. 'Audit my system status and identify any memory bottlenecks' or 'Write a script that pulls weather info for Austin TX')..." required></textarea>
+                            
+                            <!-- Custom Schema text area builder -->
+                            <div class="task-options-expanded" id="custom-schema-wrapper" style="display:none; margin-bottom:12px;">
+                                <label for="custom-schema-input" style="font-size:11px; color:var(--text-secondary); display:block; margin-bottom:4px; font-weight:700;"><i class="fa-solid fa-braces"></i> Custom JSON Schema Template:</label>
+                                <textarea id="custom-schema-input" class="cyber-textarea small" style="height:60px; font-family:var(--font-mono); font-size:11px;" placeholder='e.g. {"files_created": "list", "notes": "string", "rating": "integer"}'></textarea>
+                            </div>
+                            <div class="form-footer">
+                                <span class="active-run-indicator" id="active-run-badge" style="display: none;">
+                                    <i class="fa-solid fa-spinner fa-spin"></i> Active Run: <span id="active-run-id-val">None</span>
+                                    <button type="button" id="cancel-run-btn" class="cancel-text-btn">Cancel</button>
+                                </span>
+                                <button type="submit" id="run-task-btn" class="pulse-glow-btn">
+                                    <i class="fa-solid fa-play"></i> EXECUTE LOOP
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Real-Time Log Terminal -->
+                <div class="glass-card terminal-card">
+                    <div class="card-header">
+                        <h3><i class="fa-solid fa-code"></i> Live Execution Terminal</h3>
+                        <div class="terminal-actions">
+                            <button id="clear-terminal-btn" class="icon-btn" title="Clear Terminal"><i class="fa-solid fa-trash-can"></i></button>
+                        </div>
+                    </div>
+                     <div class="card-body terminal-body" id="terminal-screen" style="position: relative;">
+                         <div class="terminal-line system-msg">Welcome to AURA AI Agent Lab. Submit a task to initialize the execution loop.</div>
+                         
+                         <!-- Floating Command Approval Banner -->
+                         <div id="approval-overlay" class="terminal-approval-overlay" style="display: none;">
+                             <div class="approval-card">
+                                 <h4><i class="fa-solid fa-shield-halved"></i> Security Gate</h4>
+                                 <p>The Agent wants to run a local powershell terminal command:</p>
+                                 <div class="command-box" id="approval-cmd-display">Get-Process</div>
+                                 <div class="approval-buttons">
+                                     <button type="button" id="approve-cmd-btn" class="approve-btn"><i class="fa-solid fa-check"></i> APPROVE</button>
+                                     <button type="button" id="reject-cmd-btn" class="reject-btn"><i class="fa-solid fa-xmark"></i> REJECT</button>
+                                 </div>
+                                 <div class="approval-countdown" id="approval-countdown">Auto-reject in <span id="countdown-val">5:00</span></div>
+                             </div>
+                         </div>
+                     </div>
+                </div>
+            </section>
+
+            <!-- Right Panel: Structured Outputs & Session History -->
+            <aside class="side-panel right-panel">
+                <!-- Navigation Tabs for Right Panel -->
+                 <div class="tabs-header">
+                     <button class="tab-btn active" data-tab="structured-tab"><i class="fa-solid fa-circle-check"></i> Structured Output</button>
+                     <button class="tab-btn" data-tab="queue-tab"><i class="fa-solid fa-layer-group"></i> Queue</button>
+                     <button class="tab-btn" data-tab="history-tab"><i class="fa-solid fa-history"></i> Run History</button>
+                 </div>
+                 
+                 <div class="tabs-content">
+                     <!-- Tab 1: Structured Outputs -->
+                     <div class="tab-pane active" id="structured-tab">
+                         <div class="glass-card output-card">
+                             <div class="card-body" id="structured-output-container">
+                                 <div class="empty-state">
+                                     <i class="fa-solid fa-receipt"></i>
+                                     <p>No structured data generated yet.</p>
+                                     <span>Select a JSON output template (Code, Audit, or Research) and run a task to see beautifully formatted results here.</span>
+                                 </div>
+                             </div>
+                         </div>
+                     </div>
+                     
+                     <!-- Tab 2: Task Queue -->
+                     <div class="tab-pane" id="queue-tab">
+                         <div class="glass-card queue-card">
+                             <div class="card-body" id="runs-queue-list">
+                                 <div class="empty-state">
+                                     <i class="fa-solid fa-layer-group"></i>
+                                     <p>Queue is empty</p>
+                                     <span>No tasks are currently waiting in the execution pipeline.</span>
+                                 </div>
+                             </div>
+                         </div>
+                     </div>
+                    
+                    <!-- Tab 3: Run History -->
+                    <div class="tab-pane" id="history-tab">
+                        <div class="glass-card history-card">
+                            <div class="history-search-bar">
+                                <i class="fa-solid fa-magnifying-glass"></i>
+                                <input type="text" id="history-search" placeholder="Filter by task, model or status…">
+                                <button id="history-clear-search" style="display:none;" title="Clear filter"><i class="fa-solid fa-xmark"></i></button>
+                            </div>
+                            <div class="card-body">
+                                <div class="history-list" id="runs-history-list">
+                                    <!-- Populated dynamically -->
+                                    <div class="empty-state">
+                                        <i class="fa-solid fa-folder-open"></i>
+                                        <p>No past execution logs found.</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+        </main>
+    </div>
+
+    <!-- Notification Container -->
+    <div id="toast-container"></div>
+
+    <!-- Script imports -->
+    <script src="/static/app.js"></script>
+</body>
+</html>

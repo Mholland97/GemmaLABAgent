@@ -1,0 +1,21 @@
+# Web framework
+fastapi
+uvicorn[standard]
+
+# Google Agent Development Kit (pulls in litellm, google-genai)
+google-adk
+
+# LiteLLM — Ollama bridge for ADK (also installed by google-adk, listed explicitly)
+litellm
+
+# HTTP client (used by tools.py and main.py)
+httpx
+
+# Data validation
+pydantic
+
+# System monitoring
+psutil
+
+# HTML parsing (search_web / fetch_url tools)
+beautifulsoup4
